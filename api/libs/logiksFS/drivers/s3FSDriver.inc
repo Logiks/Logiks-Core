@@ -6,7 +6,7 @@
  * Version: 1.0
  */
 
- @include_once ROOT.VENDORS_FOLDER."aws/aws/s3.inc",
+ @include_once ROOT.VENDORS_FOLDER."aws/aws/s3.inc";
  
  class s3FSDriver extends LogiksFSDriver {
 

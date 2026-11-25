@@ -3,12 +3,23 @@
 #
 
 # Protect files and directories from prying eyes.
-<FilesMatch "\.(yaml|lst|lic|dat|db|cfg|frm|rpt|page|dgn|engine|inc|info|install|make|module|profile|test|po|sh|sql|theme|tpl(\.php)?|xtmpl)$|^(\..*|Entries.*|Repository|Root|Tag|Template)$">
-  Order allow,deny
+# (Apache 2.4 syntax first; the Order/Deny fallback is for servers without mod_authz_core)
+<FilesMatch "\.(yaml|lst|lic|dat|db|cfg|frm|rpt|page|dgn|engine|inc|info|install|make|module|profile|test|po|sh|sql|theme|tpl(\.php)?|xtmpl)$|^(\..*|Entries.*|Repository|Root|Tag|Template)$|^(composer\.(json|lock)|package(-lock)?\.json)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+  </IfModule>
 </FilesMatch>
 
 <Files ~ "^\.(htaccess|htpasswd)$">
-	Deny from all
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Deny from all
+  </IfModule>
 </Files>
 
 # Don't show directory listings for URLs which map to a directory.
@@ -38,6 +49,11 @@ DirectoryIndex index.php index.html index.htm
 	RewriteRule config/ - [F,L]
 	RewriteRule data/ - [F,L]
 
+	# Runtime files (logs, sessions, caches, backups) and developer folders must never be downloadable.
+	# tmp/published/ is left reachable because the CMS publish feature writes public files there.
+	RewriteRule ^tmp/published/ - [L]
+	RewriteRule ^(tmp|bin|tests|\.install)/ - [F,L]
+
 	RewriteRule services/.* services/index.php [L]
 	#RewriteRule ajax/.* services/index.php [L]
 	#RewriteRule api/.* services/index.php [L]
@@ -55,18 +71,15 @@ DirectoryIndex index.php index.html index.htm
 	
 	# Send the Vary header to help crawl mobile content
 	Header append Vary User-Agent
-        Header set "Server" "Generic Web Server"
-        #Header edit Set-Cookie ^(.*)$ $1;SameSite=Strict;Secure
-        Header set X-Content-Type-Options "nosniff"
-        Header set X-Xss-Protection "1; mode=block"
-        Header set Content-Security-Policy "default-src 'self' 'unsafe-inline'; img-src *; media-src *; font-src * data:; style-src-elem * 'unsafe-inline'; script-src * 'unsafe-inline' 'unsafe-eval' "
+	Header set X-Content-Type-Options "nosniff"
 
-        Header set X-Frame-Options SAMEORIGIN
+	# The Content-Security-Policy, X-Frame-Options, Referrer-Policy, HSTS and Server headers are sent by
+	# the framework itself (api/security-headers.php, configurable in config/security.cfg). Do not set
+	# them here: Apache would override the framework's stricter values.
 
-	Header set Access-Control-Allow-Origin "*"
-	Header set Access-Control-Max-Age 10000
-	Header set Access-Control-Allow-Methods POST,GET,PUT,DELETE,OPTIONS
-	Header set Access-Control-Allow-Headers Authorization,Content-Type,Accept,Origin,User-Agent,DNT,Cache-Control,X-Mx-ReqToken,X-Forwarded-For,Keep-Alive,X-Requested-With,If-Modified-Since,jwt-token,client-token,token,appkey,apikey,pubkey
+	# CORS for the service endpoints is sent by services/index.php and services/initialize.php, so that
+	# it behaves the same on every web server. Setting it here as well would send duplicate headers,
+	# which browsers reject.
 </IfModule>
 
 <IfModule mod_expires.c>
@@ -103,6 +116,15 @@ DirectoryIndex index.php index.html index.htm
   </FilesMatch>
 </IfModule>
 
-<FilesMatch "\.(txt|html|htm|php|json)">
-    php_value output_handler ob_gzhandler
-</FilesMatch>
+# php_value only exists when PHP runs as an Apache module. Under PHP-FPM / CGI the directive is unknown
+# and Apache would answer every request with HTTP 500, so it is guarded.
+<IfModule mod_php.c>
+	<FilesMatch "\.(txt|html|htm|php|json)">
+		php_value output_handler ob_gzhandler
+	</FilesMatch>
+</IfModule>
+<IfModule mod_php7.c>
+	<FilesMatch "\.(txt|html|htm|php|json)">
+		php_value output_handler ob_gzhandler
+	</FilesMatch>
+</IfModule>

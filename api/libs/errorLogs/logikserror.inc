@@ -138,6 +138,10 @@ class LogiksError {
     if(SERVICE_ERROR_LOGGING & $severity) {
       $lr->log($errLogMsg,$errData,LogiksLogger::severityToLevel($severity));
     }
+    //Server file paths help attackers: keep them in the log, show them to the client only in debug mode
+    if(!(defined("MASTER_DEBUG_MODE") && MASTER_DEBUG_MODE) && !(defined("SERVICE_DEBUG_MODE") && SERVICE_DEBUG_MODE)) {
+      unset($errData['file'],$errData['line']);
+    }
     $lr->printJSON($errData);
     exit();
   }

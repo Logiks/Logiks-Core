@@ -11,6 +11,16 @@
 if(!defined('ROOT')) exit('No direct script access allowed');
 
 
+//Same cookie flags as pages (see api/initialize.php): HttpOnly, SameSite, and Secure when served over HTTPS
+if(session_status()===PHP_SESSION_NONE) {
+	session_set_cookie_params([
+			'lifetime'=>0,
+			'path'=>'/',
+			'secure'=>isHTTPS(),
+			'httponly'=>true,
+			'samesite'=>'Lax',
+		]);
+}
 session_start();
 ob_start();
 

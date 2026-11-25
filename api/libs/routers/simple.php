@@ -23,7 +23,7 @@ $pageFiles=array(
 	);
 
 $loaded=false;
-foreach ($pageFiles as $f) {
+foreach ($pageFiles as $k=>$f) {
 	if(file_exists($f)) {
 		$loaded=true;
 		runHooks("prePage");
@@ -32,7 +32,7 @@ foreach ($pageFiles as $f) {
 				_templatePage($f);
 				break;
 			case 1:
-				include_once $f
+				include_once $f;
 				break;
 			case 2:
 				readfile($f);

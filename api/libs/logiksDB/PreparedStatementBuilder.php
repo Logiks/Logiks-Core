@@ -6,8 +6,11 @@
  * always sent as bound parameters; table and column names are validated against
  * a strict identifier pattern, so neither can carry injected SQL.
  *
- * Supports the mysqli and sqlite3 drivers (anything whose get_link() returns a
- * mysqli or SQLite3 object).
+ * Supports the mysqli and sqlite3 drivers. Pass what _db() returns (the framework's Database object),
+ * or a driver object whose get_link() returns a mysqli or SQLite3 connection.
+ *
+ *     $stmt = new PreparedStatementBuilder(_db());      // the "app" connection
+ *     $stmt = new PreparedStatementBuilder(_db(true));  // the "core" connection
  *
  * Example usage:
  * ```php
@@ -45,6 +48,11 @@ class PreparedStatementBuilder {
 	 */
 	protected $link;
 
+	/**
+	 * @var bool Whether table names get the connection's prefix/suffix (db.json) added
+	 */
+	protected $applyPrefix = true;
+
 	protected $type = null;
 	protected $table = '';
 	protected $columns = ['*'];
@@ -56,14 +64,23 @@ class PreparedStatementBuilder {
 	protected $offset = null;
 
 	/**
-	 * @param object $db Logiks database driver (must provide get_link())
-	 * @throws InvalidArgumentException if the driver has no usable connection
+	 * @param object $db The Database object returned by _db(), or a driver object providing get_link()
+	 * @param bool $applyPrefix Add the connection's table prefix/suffix to table names (default). Pass false
+	 *                          when the caller already holds the full table name.
+	 * @throws InvalidArgumentException if there is no usable connection
 	 */
-	public function __construct($db) {
-		if (!is_object($db) || !method_exists($db, 'get_link')) {
-			throw new InvalidArgumentException('PreparedStatementBuilder requires a Logiks database driver');
+	public function __construct($db, bool $applyPrefix = true) {
+		$this->applyPrefix = $applyPrefix;
+		if (!is_object($db)) {
+			throw new InvalidArgumentException('PreparedStatementBuilder requires a Logiks database connection');
 		}
-		$link = $db->get_link();
+		if (method_exists($db, 'get_link')) {
+			$link = $db->get_link();                    // a driver
+		} elseif (method_exists($db, 'dbLink')) {
+			$link = $db->dbLink();                      // the Database object returned by _db()
+		} else {
+			throw new InvalidArgumentException('PreparedStatementBuilder requires a Logiks database connection');
+		}
 		if (!($link instanceof mysqli) && !($link instanceof SQLite3)) {
 			throw new InvalidArgumentException('Unsupported database connection; mysqli or SQLite3 required');
 		}
@@ -193,7 +210,7 @@ class PreparedStatementBuilder {
 	public function execute() {
 		$type = $this->type;
 
-		if ($type !== 'select' && method_exists($this->db, 'isReadonly') && $this->db->isReadonly()) {
+		if ($type !== 'select' && $this->isReadonly()) {
 			return false;
 		}
 		if (($type === 'update' || $type === 'delete') && empty($this->wheres)) {
@@ -295,11 +312,33 @@ class PreparedStatementBuilder {
 	 */
 	protected function tableName(string $table): string {
 		$this->identifier($table);
-		if (method_exists($this->db, 'get_table')) {
-			$table = $this->db->get_table($table);
-			$this->identifier($table);
+		if (!$this->applyPrefix) {
+			return $table;
 		}
-		return $table;
+		if (method_exists($this->db, 'dbParams')) {
+			// Database object: same prefix/suffix rule as the drivers (prefix_table_suffix)
+			$px = (string) $this->db->dbParams('prefix');
+			$sx = (string) $this->db->dbParams('suffix');
+			if ($px !== '') $table = $px . '_' . $table;
+			if ($sx !== '') $table = $table . '_' . $sx;
+		} elseif (method_exists($this->db, 'get_table')) {
+			$table = $this->db->get_table($table);
+		}
+		return $this->identifier($table);
+	}
+
+	/**
+	 * Whether the connection is configured read-only ("readonly" in db.json).
+	 */
+	protected function isReadonly(): bool {
+		if (method_exists($this->db, 'isReadonly')) {
+			return (bool) $this->db->isReadonly();
+		}
+		if (method_exists($this->db, 'dbParams')) {
+			$ro = $this->db->dbParams('readonly');
+			return $ro === true || $ro === 1 || $ro === '1' || strtolower((string) $ro) === 'true';
+		}
+		return false;
 	}
 
 	protected function checkedData(array $data): array {

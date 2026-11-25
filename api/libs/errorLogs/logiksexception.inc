@@ -13,7 +13,7 @@ class LogiksException extends Exception {
 
   protected $resource =null;
 
-  public function __construct($errorCode = 0, $message = null, $resource = null, Exception $previous = null) {
+  public function __construct($errorCode = 0, $message = null, $resource = null, ?Exception $previous = null) {
     $this->resource=$resource;
 
     parent::__construct($message, $errorCode, $previous);

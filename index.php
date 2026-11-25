@@ -18,12 +18,13 @@ error_reporting(0);
 // ini_set('display_startup_errors', '1');
 // ini_set('log_errors', '1');
 
-session_set_cookie_params (3600, 
-		"/",//path
-	    null,//domain
-	    false, //secure 
-	    false //httponly
-	);
+session_set_cookie_params([
+		'lifetime'=>3600,
+		'path'=>"/",
+		'secure'=>(!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS']!=='off'),
+		'httponly'=>true,
+		'samesite'=>'Lax',
+	]);
 
 //Start the flow
 require_once ('api/initialize.php');

@@ -305,12 +305,26 @@ function relink($msg,$domain) {
 	}
 	if(substr($onerror,0,7)=="http://" || substr($onerror,0,8)=="https://" ||
 		substr($onerror,0,2)=="//" || substr($onerror,0,2)=="./" || substr($onerror,0,1)=="/") {
+			//Only redirect inside this site: a link like ?onerror=https://other.example/ would otherwise
+			//send users who mistype a password to an attacker's page
+			if(!isSameSiteRedirect($onerror)) {
+				$onerror=SiteLocation."login";
+				if(strlen($domain)>0) $onerror.="?site=$domain";
+			}
 			header("Location:$onerror");
-			exit($msg);
+			exit(htmlspecialchars($msg, ENT_QUOTES, 'UTF-8'));
 	} else {
-		header("SESS_ERROR_MSG:".$msg,false);
-		exit($onerror);
+		header("SESS_ERROR_MSG:".preg_replace('/[\r\n]+/', ' ', $msg),false);
+		exit(htmlspecialchars($onerror, ENT_QUOTES, 'UTF-8'));
 	}
+}
+//True for relative paths and for absolute URLs pointing at this same host
+function isSameSiteRedirect($url) {
+	if(preg_match('/[\x00-\x1f\\\\]/', $url)) return false;
+	if(substr($url,0,2)=="//") return false;
+	if(substr($url,0,1)=="/" || substr($url,0,2)=="./") return true;
+	$host=parse_url($url, PHP_URL_HOST);
+	return ($host!==null && $host!==false && strcasecmp($host, parse_url("http://"._server('HTTP_HOST'), PHP_URL_HOST))===0);
 }
 function getAccessibleSitesArray() {
 	$arr=scandir(ROOT.APPS_FOLDER);

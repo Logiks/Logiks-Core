@@ -23,8 +23,10 @@ define('ROOT',dirname(dirname(__FILE__)) . '/');
 // Please uncomment the below code for enabling Preflight Verification System
 if(isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) == "OPTIONS") {
 	header("Access-Control-Allow-Origin: *");
-	header("Access-Control-Allow-Headers: *");
-	header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
+	//"*" does not cover the Authorization header, so the headers clients may send are listed explicitly
+	header("Access-Control-Allow-Headers: Authorization,Content-Type,Accept,Origin,User-Agent,DNT,Cache-Control,X-Mx-ReqToken,X-Forwarded-For,Keep-Alive,X-Requested-With,If-Modified-Since,jwt-token,client-token,token,appkey,apikey,pubkey,X-CSRF-Token");
+	header("Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS");
+	header("Access-Control-Max-Age: 10000");
 	exit();
 }
 

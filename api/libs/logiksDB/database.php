@@ -304,8 +304,8 @@ class Database {
       $dbTable = $query->getTableName();
       
       //printArray([$dbTable,$calltype,$queryType]);
-      if(isset($this->connectionParams['hooks']["${calltype}-{$queryType}"])) {
-      	$hooks = $this->connectionParams['hooks']["${calltype}-{$queryType}"];
+      if(isset($this->connectionParams['hooks']["{$calltype}-{$queryType}"])) {
+      	$hooks = $this->connectionParams['hooks']["{$calltype}-{$queryType}"];
 
       	if(strtolower(getConfig("APPS_STATUS"))!="production") _log("DBHOOKQUERY::{$dbTable}-{$calltype}-{$queryType}::".$query->_string(), "sql");
       	runHookFunctions($hooks,["type"=>"dbhook","dbtable"=>$dbTable,"calltype"=>$calltype,"querytype"=>$queryType]);

@@ -10,6 +10,18 @@ if(!defined('ROOT')) exit('No direct script access allowed');
 
 include_once __DIR__."/libs/logikssession.inc";
 
+//The security classes live in subfolders the legacy class loader does not search, so map them explicitly.
+//This makes `new InputValidator(...)`, `CSRFProtection::...`, `RateLimit` and `PreparedStatementBuilder` available everywhere.
+spl_autoload_register(function($class) {
+	static $map=[
+			'InputValidator'=>'api/libs/logiksValidation/InputValidator.php',
+			'CSRFProtection'=>'api/libs/logiksValidation/CSRFProtection.php',
+			'RateLimit'=>'api/libs/logiksValidation/RateLimit.php',
+			'PreparedStatementBuilder'=>'api/libs/logiksDB/PreparedStatementBuilder.php',
+		];
+	if(isset($map[$class])) require_once ROOT.$map[$class];
+});
+
 //Composer dependencies are installed into plugins/vendors/ (see composer.json, run `composer install`).
 //Loaded here so every entry point (pages, services, CLI) gets them before anything needs a class.
 if(file_exists(ROOT."plugins/vendors/autoload.php")) {

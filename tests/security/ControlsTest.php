@@ -88,6 +88,31 @@ class ControlsTest extends TestCase {
 		};
 	}
 
+	/** Mimics the framework's Database object returned by _db(): dbLink()/dbParams(), no get_link() method. */
+	protected function databaseWrapper(array $params) {
+		if (!class_exists('SQLite3')) $this->markTestSkipped('SQLite3 not available');
+		$link = new SQLite3(':memory:');
+		$link->exec('CREATE TABLE app_users_x (id INTEGER PRIMARY KEY, name TEXT)');
+		return new class($link, $params) {
+			private $l; private $p;
+			public function __construct($l, $p) { $this->l = $l; $this->p = $p; }
+			public function dbLink() { return $this->l; }
+			public function dbParams($key) { return isset($this->p[$key]) ? $this->p[$key] : ''; }
+		};
+	}
+
+	public function testAcceptsTheDatabaseObjectReturnedByDbHelper() {
+		$b = new PreparedStatementBuilder($this->databaseWrapper(['prefix' => 'app', 'suffix' => 'x', 'readonly' => false]));
+		$this->assertSame(1, $b->insert('users', ['name' => 'Ann'])->execute(), 'prefix_table_suffix naming is applied');
+		$this->assertSame('Ann', $b->select('users')->execute()[0]['name']);
+	}
+
+	public function testReadonlyConnectionRefusesWrites() {
+		$b = new PreparedStatementBuilder($this->databaseWrapper(['prefix' => 'app', 'suffix' => 'x', 'readonly' => true]));
+		$this->assertFalse($b->insert('users', ['name' => 'Ann'])->execute());
+		$this->assertSame([], $b->select('users')->execute(), 'reads still work');
+	}
+
 	public function testPreparedStatementRoundTrip() {
 		$b = new PreparedStatementBuilder($this->sqliteDriver());
 		$this->assertSame(1, $b->insert('users', ['name' => 'Ann'])->execute());

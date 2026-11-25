@@ -25,7 +25,7 @@ foreach ($pageFiles as $f) {
 	if(file_exists($f)) {
 		$loaded=true;
 		runHooks("prePage");
-		include_once $f
+		include_once $f;
 		runHooks("postPage");
 		break;
 	}

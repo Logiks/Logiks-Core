@@ -17,7 +17,7 @@ Instead of starting from scratch every time you begin a new project, check out a
 
 > **Security notice**
 > - To report a vulnerability, **do not** open a public issue. Email **security@openlogiks.org**. See `SECURITY.md` for the disclosure policy, supported versions and hardening guidance. Version 6.0.x receives security fixes until July 2029.
-> - Before going to production: serve over HTTPS (`FORCE_HTTPS=true`), generate your own unique `HASH_SALT` and `JWT_SECRET` (or supply them as the `LOGIKS_HASH_SALT` / `LOGIKS_JWT_SECRET` environment variables, see `.env.example`) and never commit them, and review the production checklist in `SECURITY.md`.
+> - Before going to production: serve over HTTPS with the HTTP to HTTPS redirect done in your web server (`FORCE_HTTPS=true` only makes Logiks assume HTTPS, it does not redirect), generate your own unique `HASH_SALT` and `JWT_SECRET` (or supply them as the `LOGIKS_HASH_SALT` / `LOGIKS_JWT_SECRET` environment variables, see `.env.example`) and never commit them, and review the production checklist in `SECURITY.md`.
 
 ### What's new in 6.0
 
@@ -47,7 +47,7 @@ Instead of starting from scratch every time you begin a new project, check out a
 + Flexible ACL with a default-deny role model
 + Data sanitization
 + Flexible caching: file, Memcached or Redis
-+ File storage drivers: local disk or Amazon S3
++ File storage: local disk (an Amazon S3 driver exists but is unfinished, see [Known issues](docs/known-issues.md))
 + Localization
 + Great 3rd party integration
 + Works from any web site directory, with little web server configuration involved
@@ -63,15 +63,15 @@ Instead of starting from scratch every time you begin a new project, check out a
 | Web server | Apache with `mod_rewrite` | Ships with `.htaccess`. Nginx or Caddy work with equivalent rewrite rules (no config is shipped) |
 | OS | Linux, macOS, Windows Server, containers | |
 | Cache (optional) | Memcached, Redis, file system | |
-| Storage (optional) | Local disk, Amazon S3 | |
+| Storage | Local disk | The S3 driver is not finished |
 
 How the database claims were checked: connections and parameterized queries (insert, select, update, delete, `IN` lists, `NULL`, floats, emoji and multi-byte text, injection payloads) were run through the `mysqli` driver path on PHP 8.4 against MySQL 8.4.11, MySQL 9.7.4 and MariaDB 11.8.9. The framework's own legacy query builder is covered by its existing tests only.
 
 The older `mysql` (ext/mysql) driver folder is kept only for historical reasons; that extension no longer exists in PHP 7+, so use `mysqli`.
 
 ### PHP Extensions Required
-+ `mbstring`, `openssl`, `json`
-+ `curl`
++ `curl`, `openssl` and `zip` (the start-up system check refuses to run without them)
++ `mbstring`, `json`
 + `fileinfo` (content-type checks for uploads)
 + `mysqli` (for MySQL or MariaDB)
 
@@ -94,6 +94,15 @@ The older `mysql` (ext/mysql) driver folder is kept only for historical reasons;
 + mod_expires (optional)
 + mod_deflate (optional)
 
+### Documentation
+
+Full guides are in [`docs/`](docs/README.md):
+
++ [Installation](docs/installation.md), with [Apache 2.4](docs/installation-apache.md) and [Nginx](docs/installation-nginx.md) setup
++ [Configuration reference](docs/configuration.md)
++ [Developer guide](docs/developer-guide.md)
++ [Production deployment](docs/production.md), [Troubleshooting](docs/troubleshooting.md) and [Known issues](docs/known-issues.md)
+
 ### Getting started
 
 Install the PHP dependencies with Composer. They go into `plugins/vendors/`, which the framework loads automatically:
@@ -102,7 +111,7 @@ Install the PHP dependencies with Composer. They go into `plugins/vendors/`, whi
 composer install --no-dev --optimize-autoloader
 ```
 
-Then configure the application in `config/` (database, `config/security.cfg`) and point your web server's document root at the project folder. Complete installation instructions can be found at <https://github.com/Logiks/Logiks-Core/wiki/Installation>.
+Then create the database from `.install/sql/MySQL/`, copy `config/jsonConfig/*_sample.json` to `db.json`, `cache.json` and `domainmap.json`, set the `root` password with `php bin/set-password.php root`, and configure `config/security.cfg` and point your web server's document root at the project folder. Complete installation instructions can be found at <https://github.com/Logiks/Logiks-Core/wiki/Installation>.
 
 Copies of older libraries bundled in `api/vendors/` are only a fallback for installs where Composer has not been run. They contain known vulnerabilities (Smarty 3.1.27, PHPMailer 5.2.10) and should not be used in production. Run `composer audit` regularly.
 
