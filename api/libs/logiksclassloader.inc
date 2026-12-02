@@ -157,7 +157,11 @@ class LogiksClassLoader {
 			if($this->classCache==null) $this->classCache=[];
 			$cacheFile=$this->classCachePath."cache";
 			$data=serialize($this->classCache);
-			file_put_contents($cacheFile, $data);
+			//Atomic write so concurrent requests never corrupt the cache
+			$tmpFile=$cacheFile.".".uniqid("",true).".tmp";
+			if(file_put_contents($tmpFile, $data, LOCK_EX)!==false) {
+				if(!@rename($tmpFile, $cacheFile)) @unlink($tmpFile);
+			}
 		}
 	}
 	public function loadCache() {
@@ -167,7 +171,14 @@ class LogiksClassLoader {
 		} else {
 			$cfgData="";
 		}
-		$this->classCache=unserialize($cfgData);
+		$cache=($cfgData!=="")?@unserialize($cfgData):false;
+		if(!is_array($cache)) {
+			//Corrupt/partial cache: clear it, it will be rebuilt and rewritten
+			if(file_exists($cacheFile)) @unlink($cacheFile);
+			$cache=[];
+			$this->saveRequired=true;
+		}
+		$this->classCache=$cache;
 	}
 }
 ?>
