@@ -34,6 +34,8 @@ class SmartyTemplateEngine extends AbstractTemplateEngine {
       if(class_exists('Smarty_Autoloader',false)) {
         if(!defined('SMARTY_DIR')) define('SMARTY_DIR',$smartyDir);
         if(!defined('SMARTY_SYSPLUGINS_DIR')) define('SMARTY_SYSPLUGINS_DIR',$smartyDir."sysplugins/");
+        //This bundle ships the core files as smarty.inc / smartybc.inc, not *.class.php
+        Smarty_Autoloader::$rootClasses=array('Smarty'=>'smarty.inc','SmartyBC'=>'smartybc.inc');
         Smarty_Autoloader::register(true);
       }
     }
