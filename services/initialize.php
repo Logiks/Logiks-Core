@@ -127,6 +127,9 @@ include_once ROOT. "api/system.php";
 include_once ROOT. "api/security.php";
 include_once ROOT. "api/app.php";
 
+//loadComposerAutoloaders() uses _slugify() (shortfuncs), so it must be loaded first
+loadHelpers(array("shortfuncs"));
+
 loadComposerAutoloaders();
 
 logiksServiceBoot();
