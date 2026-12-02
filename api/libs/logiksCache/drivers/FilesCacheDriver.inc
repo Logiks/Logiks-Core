@@ -162,6 +162,17 @@ class FilesCacheDriver extends AbstractCacheDriver {
 	}
 
 	//All private functions
+	//Unserialize that bypasses the global error handler (which ignores @) on corrupt data
+	private function safeUnserialize($data) {
+		set_error_handler(function(){ return true; });
+		try {
+			$out=unserialize($data);
+		} catch(\Throwable $e) {
+			$out=false;
+		}
+		restore_error_handler();
+		return $out;
+	}
 	private function testGroup($group) {
 		if(isset($this->cacheResource[$group])) {
 			return $this->cacheResource[$group];
@@ -170,7 +181,7 @@ class FilesCacheDriver extends AbstractCacheDriver {
 		$containerData=array();
 		if(file_exists($gFile)) {
 			$raw=@file_get_contents($gFile);
-			$containerData=($raw!==false)?@unserialize($raw):false;
+			$containerData=($raw!==false)?$this->safeUnserialize($raw):false;
 			if(!is_array($containerData)) {
 				//Corrupt/partial cache file: discard it and start fresh
 				@unlink($gFile);

@@ -164,6 +164,17 @@ class LogiksClassLoader {
 			}
 		}
 	}
+	//Unserialize that bypasses the global error handler (which ignores @) on corrupt data
+	protected function safeUnserialize($data) {
+		set_error_handler(function(){ return true; });
+		try {
+			$out=unserialize($data);
+		} catch(\Throwable $e) {
+			$out=false;
+		}
+		restore_error_handler();
+		return $out;
+	}
 	public function loadCache() {
 		$cacheFile=$this->classCachePath."cache";
 		if(file_exists($cacheFile)) {
@@ -171,7 +182,7 @@ class LogiksClassLoader {
 		} else {
 			$cfgData="";
 		}
-		$cache=($cfgData!=="")?@unserialize($cfgData):false;
+		$cache=($cfgData!=="")?$this->safeUnserialize($cfgData):false;
 		if(!is_array($cache)) {
 			//Corrupt/partial cache: clear it, it will be rebuilt and rewritten
 			if(file_exists($cacheFile)) @unlink($cacheFile);
