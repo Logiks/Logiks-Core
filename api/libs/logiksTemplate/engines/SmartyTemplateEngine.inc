@@ -25,7 +25,20 @@ class SmartyTemplateEngine extends AbstractTemplateEngine {
     }
     $GLOBALS['classPath'][]=API_FOLDER."libs/logiksTemplate/plugins/smarty/";
 
-	
+    if($bundledSmarty) {
+      //Smarty's own autoloader resolves Smarty_Internal_* (e.g. TemplateCompilerBase) which the Logiks class loader can miss
+      $smartyDir=ROOT.API_FOLDER."vendors/smarty/smarty/";
+      if(!class_exists('Smarty_Autoloader',false) && file_exists($smartyDir."Autoloader.php")) {
+        require_once $smartyDir."Autoloader.php";
+      }
+      if(class_exists('Smarty_Autoloader',false)) {
+        if(!defined('SMARTY_DIR')) define('SMARTY_DIR',$smartyDir);
+        if(!defined('SMARTY_SYSPLUGINS_DIR')) define('SMARTY_SYSPLUGINS_DIR',$smartyDir."sysplugins/");
+        Smarty_Autoloader::register(true);
+      }
+    }
+    //Smarty class itself (smarty.inc) is resolved by the Logiks class loader
+
     if($allowPHP==NULL) {
         $allowPHP=getConfig("TEMPLATE_ALLOW_PHP");
     }
