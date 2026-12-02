@@ -40,7 +40,7 @@ function applySecurityHeaders() {
 		             "script-src 'self'; " .
 		             "style-src 'self'; " .
 		             "img-src 'self' data:; " .
-		             "font-src 'self'; " .
+		             "font-src 'self' data:; " .
 		             "connect-src 'self'; " .
 		             "frame-ancestors 'none'; " .
 		             "base-uri 'self'; " .
@@ -53,7 +53,18 @@ function applySecurityHeaders() {
 	}
 	
 	// Prevent clickjacking attacks
-	header("X-Frame-Options: DENY");
+	// X-Frame-Options cannot express an allow-list and overrides CSP frame-ancestors in some browsers,
+	// so derive it from the policy: none -> DENY, self -> SAMEORIGIN, anything else -> CSP alone decides.
+	if (preg_match("/frame-ancestors\s+([^;]*)/i", $cspPolicy, $fa)) {
+		$ancestors = trim($fa[1]);
+		if ($ancestors === "'none'") {
+			header("X-Frame-Options: DENY");
+		} elseif ($ancestors === "'self'") {
+			header("X-Frame-Options: SAMEORIGIN");
+		}
+	} else {
+		header("X-Frame-Options: DENY");
+	}
 	
 	// Prevent MIME type sniffing
 	header("X-Content-Type-Options: nosniff");
@@ -65,7 +76,7 @@ function applySecurityHeaders() {
 	header("Referrer-Policy: strict-origin-when-cross-origin");
 	
 	// Permissions Policy - disable unnecessary browser features
-	header("Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=()");
+	header("Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), unload=(self)");
 	
 	// HTTP Strict Transport Security (HSTS) - only on HTTPS
 	if ($enableHSTS) {
