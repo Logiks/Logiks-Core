@@ -99,7 +99,13 @@ class FilesCacheDriver extends AbstractCacheDriver {
 		$this->toUpdateResource=array_unique($this->toUpdateResource);
 		foreach ($this->toUpdateResource as $group) {
 			$groupFile=$this->getCacheFile($group);
-			file_put_contents($groupFile,serialize($this->cacheResource[$group]));
+			//Atomic write: temp file + rename, so concurrent requests never interleave
+			$tmpFile=$groupFile.".".uniqid("",true).".tmp";
+			if(file_put_contents($tmpFile,serialize($this->cacheResource[$group]),LOCK_EX)!==false) {
+				if(!@rename($tmpFile,$groupFile)) {
+					@unlink($tmpFile);
+				}
+			}
 		}
 	}
 
@@ -163,8 +169,13 @@ class FilesCacheDriver extends AbstractCacheDriver {
 		$gFile=$this->getCacheFile($group);
 		$containerData=array();
 		if(file_exists($gFile)) {
-			$containerData=file_get_contents($gFile);
-			$containerData=unserialize($containerData);
+			$raw=@file_get_contents($gFile);
+			$containerData=($raw!==false)?@unserialize($raw):false;
+			if(!is_array($containerData)) {
+				//Corrupt/partial cache file: discard it and start fresh
+				@unlink($gFile);
+				$containerData=array();
+			}
 		}
 		$this->cacheResource[$group]=$containerData;
 		return $this->cacheResource[$group];
