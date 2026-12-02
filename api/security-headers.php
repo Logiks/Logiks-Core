@@ -76,7 +76,7 @@ function applySecurityHeaders() {
 	header("Referrer-Policy: strict-origin-when-cross-origin");
 	
 	// Permissions Policy - disable unnecessary browser features
-	header("Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), unload=(self)");
+	header("Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), unload=*");
 	
 	// HTTP Strict Transport Security (HSTS) - only on HTTPS
 	if ($enableHSTS) {
