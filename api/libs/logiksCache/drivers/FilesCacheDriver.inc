@@ -16,11 +16,21 @@ class FilesCacheDriver extends AbstractCacheDriver {
 
 	private $cacheResource=array();
 	private $toUpdateResource=array();
+	private $groupSize=array();
+
+	//Size guards (bytes) to stop a single group file from growing without bound
+	protected $maxItemSize=1048576;		//1MB  : larger values are not cached
+	protected $maxGroupSize=8388608;	//8MB  : oldest keys are evicted beyond this
 
 	public function __construct($srcTag,$params) {
 		parent::__construct();
 		$this->cacheTag=$srcTag;
 		$this->params=$params;
+
+		if(is_array($params)) {
+			if(isset($params['max_item_size'])) $this->maxItemSize=intval($params['max_item_size']);
+			if(isset($params['max_group_size'])) $this->maxGroupSize=intval($params['max_group_size']);
+		}
 
 		$this->getCacheFolder();
 	}
@@ -72,11 +82,37 @@ class FilesCacheDriver extends AbstractCacheDriver {
 	public function cache_set($group,$key,$data) {
 		$this->testGroup($group);
 
-		$this->cacheResource[$group][$key]=$data;
-
-		if(!in_array($group,$this->cacheResource)) {
-			$this->toUpdateResource[]=$group;
+		//Nothing changed, avoid rewriting the whole group file
+		if(array_key_exists($key,$this->cacheResource[$group]) && $this->cacheResource[$group][$key]===$data) {
+			return true;
 		}
+
+		$itemSize=strlen(serialize($data));
+		if($itemSize>$this->maxItemSize) {
+			//Too large for the shared group file; drop any stale copy and skip caching
+			if(array_key_exists($key,$this->cacheResource[$group])) {
+				unset($this->cacheResource[$group][$key]);
+				$this->toUpdateResource[]=$group;
+			}
+			return false;
+		}
+
+		if(array_key_exists($key,$this->cacheResource[$group])) {
+			$this->groupSize[$group]-=strlen(serialize($this->cacheResource[$group][$key]));
+			unset($this->cacheResource[$group][$key]);	//re-insert at end (most recent)
+		}
+		$this->cacheResource[$group][$key]=$data;
+		$this->groupSize[$group]+=$itemSize;
+
+		//Evict oldest entries while the group is over budget
+		while($this->groupSize[$group]>$this->maxGroupSize && count($this->cacheResource[$group])>1) {
+			reset($this->cacheResource[$group]);
+			$oldKey=key($this->cacheResource[$group]);
+			$this->groupSize[$group]-=strlen(serialize($this->cacheResource[$group][$oldKey]));
+			unset($this->cacheResource[$group][$oldKey]);
+		}
+
+		$this->toUpdateResource[]=$group;
 
 		return true;
 	}
@@ -85,11 +121,11 @@ class FilesCacheDriver extends AbstractCacheDriver {
 	public function cache_delete($group,$key) {
 		$this->testGroup($group);
 
-		unset($this->cacheResource[$group][$key]);		
+		if(!array_key_exists($key,$this->cacheResource[$group])) return true;
 
-		if(!in_array($group,$this->cacheResource)) {
-			$this->toUpdateResource[]=$group;
-		}
+		$this->groupSize[$group]-=strlen(serialize($this->cacheResource[$group][$key]));
+		unset($this->cacheResource[$group][$key]);
+		$this->toUpdateResource[]=$group;
 
 		return true;
 	}
@@ -179,13 +215,19 @@ class FilesCacheDriver extends AbstractCacheDriver {
 		}
 		$gFile=$this->getCacheFile($group);
 		$containerData=array();
-		if(file_exists($gFile)) {
+		$this->groupSize[$group]=0;
+		if(file_exists($gFile) && @filesize($gFile)>$this->maxGroupSize) {
+			//Oversized group (from older unbounded writes): discard instead of loading into memory
+			@unlink($gFile);
+		} elseif(file_exists($gFile)) {
 			$raw=@file_get_contents($gFile);
+			$this->groupSize[$group]=($raw!==false)?strlen($raw):0;
 			$containerData=($raw!==false)?$this->safeUnserialize($raw):false;
 			if(!is_array($containerData)) {
 				//Corrupt/partial cache file: discard it and start fresh
 				@unlink($gFile);
 				$containerData=array();
+				$this->groupSize[$group]=0;
 			}
 		}
 		$this->cacheResource[$group]=$containerData;
